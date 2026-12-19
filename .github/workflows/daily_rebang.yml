@@ -33,15 +33,15 @@ jobs:
 
       - name: Fetch daily boards
         env:
-          NGA_UID: ${{ secrets.NGA_UID || secrets.ngaPassportUid || vars.NGA_UID || vars.ngaPassportUid }}
-          NGA_CID: ${{ secrets.NGA_CID || secrets.ngaPassportCid || vars.NGA_CID || vars.ngaPassportCid }}
+          NGA_UID: ${{ secrets.NGA_UID || secrets.ngaPassportUid }}
+          NGA_CID: ${{ secrets.NGA_CID || secrets.ngaPassportCid }}
         run: python fetch_rebang.py
 
       - name: Commit and push updated pages
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add docs/index.html docs/daily.txt docs/.nojekyll
+          git add docs/index.html docs/daily.txt docs/.nojekyll docs/robots.txt
           if ! git diff --cached --quiet; then
             git commit -m "Update daily rebang $(date -u +'%Y-%m-%d %H:%M UTC')"
             git pull --rebase -X theirs origin main

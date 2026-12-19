@@ -510,6 +510,9 @@ def main() -> None:
     with open("docs/.nojekyll", "w", encoding="utf-8") as f:
         f.write("")
 
+    with open("docs/robots.txt", "w", encoding="utf-8") as f:
+        f.write("User-agent: *\nDisallow: /\n")
+
     with open("docs/daily.txt", "w", encoding="utf-8") as f:
         f.write(plain_text)
 
@@ -518,6 +521,7 @@ def main() -> None:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
   <title>每日多平台热榜 Top 5</title>
   <style>
     body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 900px; margin: 24px auto; padding: 0 16px; line-height: 1.6; color: #222; }}
