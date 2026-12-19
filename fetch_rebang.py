@@ -1,8 +1,11 @@
+import hashlib
 import html
 import json
 import os
 import re
 import time
+import urllib.parse
+import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -11,6 +14,7 @@ BOARDS = [
     ("2. 虎扑步行街 Top 5", "https://rebang.today/?tab=hupu"),
     ("3. 知乎热榜 Top 5", "https://rebang.today/?tab=zhihu"),
     ("4. B站热榜 Top 5", "https://rebang.today/home?tab=bilibili"),
+    ("5. 百度贴吧 · 一人之下吧 Top 5", "tieba:一人之下"),
 ]
 
 PLATFORM_NAMES = {
@@ -124,7 +128,105 @@ def parse_html_fallback(raw_html: str) -> list[dict]:
     return items
 
 
+def fetch_tieba_top5(forum_name: str, retries: int = 4) -> list[dict]:
+    host = "tieba." + "baidu.com"
+    kw = urllib.parse.quote(forum_name)
+    url = (
+        f"https://{host}/mg/f/getFrsData"
+        f"?kw={kw}&rn=50&pn=1&is_good=0&cid=0&sort_type=0&only_thread_list=1"
+    )
+    last_err = None
+    data = None
+    for attempt in range(retries):
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
+                    "AppleWebKit/605.1.15 (KHTML, like Gecko) "
+                    "Version/17.0 Mobile/15E148 Safari/604.1"
+                ),
+                "Accept": "application/json, text/plain, */*",
+                "Accept-Language": "zh-CN,zh;q=0.9",
+                "Referer": f"https://{host}/f?kw={kw}",
+                "Connection": "close",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+            if payload.get("errno") == 0:
+                data = (payload.get("data") or {}).get("thread_list") or []
+                break
+            last_err = RuntimeError(
+                f"Tieba API errno={payload.get('errno')} errmsg={payload.get('errmsg')}"
+            )
+        except Exception as exc:
+            last_err = exc
+        if attempt < retries - 1:
+            time.sleep(2 * (attempt + 1))
+
+    if data is None:
+        raise last_err or RuntimeError("Failed to fetch Tieba data")
+
+    now = int(time.time())
+    non_top = [
+        t for t in data
+        if not t.get("is_top") and not t.get("is_notice") and t.get("tid")
+    ]
+
+    def sort_key(t: dict) -> tuple[int, int]:
+        reply_num = int(t.get("reply_num") or 0)
+        agree_obj = t.get("agree") if isinstance(t.get("agree"), dict) else {}
+        agree_num = int(agree_obj.get("agree_num") or 0)
+        return (reply_num, agree_num)
+
+    # 优先取近 3 天内发布的非置顶热帖，不足 5 条依次放宽到 7 天、全部非置顶帖
+    candidates = []
+    for max_days in (3, 7, None):
+        if max_days is None:
+            pool = non_top
+        else:
+            cutoff = now - max_days * 86400
+            pool = [t for t in non_top if int(t.get("create_time") or 0) >= cutoff]
+        if len(pool) >= 5 or max_days is None:
+            candidates = sorted(pool, key=sort_key, reverse=True)[:5]
+            break
+
+    items = []
+    for t in candidates:
+        tid = str(t.get("tid"))
+        title = (t.get("title") or "").strip()
+        reply_num = int(t.get("reply_num") or 0)
+        agree_obj = t.get("agree") if isinstance(t.get("agree"), dict) else {}
+        agree_num = int(agree_obj.get("agree_num") or 0)
+
+        display_items = [{"text": f"{reply_num}回复"}]
+        if agree_num > 0:
+            display_items.append({"text": f"{agree_num}赞"})
+
+        abstract_parts = []
+        for part in t.get("abstract") or []:
+            if isinstance(part, dict):
+                txt = (part.get("text") or "").strip()
+                if txt:
+                    abstract_parts.append(txt)
+        desc = " ".join(abstract_parts).strip()
+
+        items.append({
+            "title": title,
+            "href": f"https://{host}/p/{tid}",
+            "desc": desc,
+            "extraInfo": {
+                "display_text_items": display_items,
+            },
+        })
+    return items
+
+
 def fetch_top5(url: str) -> list[dict]:
+    if url.startswith("tieba:"):
+        return fetch_tieba_top5(url.split(":", 1)[1])
     raw_html = fetch_html(url)
     items = parse_rsc_items(raw_html)
     if not items:
