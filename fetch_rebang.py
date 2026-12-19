@@ -2,6 +2,7 @@ import html
 import json
 import os
 import re
+import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -46,21 +47,30 @@ SKIP_DOMAINS = (
 )
 
 
-def fetch_html(url: str) -> str:
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/131.0.0.0 Safari/537.36"
-            ),
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-        },
-    )
-    with urllib.request.urlopen(req, timeout=25) as resp:
-        return resp.read().decode("utf-8", errors="replace")
+def fetch_html(url: str, retries: int = 4) -> str:
+    last_err = None
+    for attempt in range(retries):
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/131.0.0.0 Safari/537.36"
+                ),
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+                "Connection": "close",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                return resp.read().decode("utf-8", errors="replace")
+        except Exception as exc:
+            last_err = exc
+            if attempt < retries - 1:
+                time.sleep(2 * (attempt + 1))
+    raise last_err
 
 
 def parse_rsc_items(raw_html: str) -> list[dict]:
@@ -149,7 +159,9 @@ def main() -> None:
     ]
 
     html_sections = []
-    for board_title, board_url in BOARDS:
+    for idx_board, (board_title, board_url) in enumerate(BOARDS):
+        if idx_board > 0:
+            time.sleep(1.5)
         lines.append(f"## {board_title}")
         sec_items = []
         try:
@@ -189,6 +201,9 @@ def main() -> None:
 
     plain_text = "\n".join(lines)
     os.makedirs("docs", exist_ok=True)
+
+    with open("docs/.nojekyll", "w", encoding="utf-8") as f:
+        f.write("")
 
     with open("docs/daily.txt", "w", encoding="utf-8") as f:
         f.write(plain_text)
