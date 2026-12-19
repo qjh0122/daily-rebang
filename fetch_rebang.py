@@ -377,8 +377,9 @@ def fetch_nga_forum_threads(
 def fetch_nga_top10() -> list[dict]:
     uid = os.environ.get("NGA_UID", "").strip()
     cid = os.environ.get("NGA_CID", "").strip()
-    if not uid or not cid:
-        raise RuntimeError("未配置 NGA_UID / NGA_CID 环境变量")
+    missing = [k for k, v in (("NGA_UID", uid), ("NGA_CID", cid)) if not v]
+    if missing:
+        raise RuntimeError(f"未配置环境变量：{', '.join(missing)}")
 
     selected: list[dict] = []
     seen_tids: set[int] = set()

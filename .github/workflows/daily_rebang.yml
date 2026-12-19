@@ -33,8 +33,8 @@ jobs:
 
       - name: Fetch daily boards
         env:
-          NGA_UID: ${{ secrets.NGA_UID }}
-          NGA_CID: ${{ secrets.NGA_CID }}
+          NGA_UID: ${{ secrets.NGA_UID || secrets.ngaPassportUid || secrets.NGAPASSPORTUID }}
+          NGA_CID: ${{ secrets.NGA_CID || secrets.ngaPassportCid || secrets.NGAPASSPORTCID }}
         run: python fetch_rebang.py
 
       - name: Commit and push updated pages
