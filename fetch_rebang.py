@@ -5,7 +5,6 @@ import os
 import re
 import time
 import urllib.parse
-import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -15,6 +14,13 @@ BOARDS = [
     ("3. 知乎热榜 Top 5", "https://rebang.today/?tab=zhihu"),
     ("4. B站热榜 Top 5", "https://rebang.today/home?tab=bilibili"),
     ("5. 百度贴吧 · 一人之下吧 Top 5", "tieba:一人之下"),
+    ("6. NGA 热榜 Top 10", "nga:custom"),
+]
+
+NGA_QUOTAS = [
+    ("国际新闻", 843, 4),
+    ("历史研究", 847, 2),
+    ("晴风村", -7955747, 1),
 ]
 
 PLATFORM_NAMES = {
@@ -167,19 +173,55 @@ def fetch_tieba_top5(forum_name: str, retries: int = 4) -> list[dict]:
             time.sleep(2 * (attempt + 1))
 
     if data is None:
+        # 兜底：当移动端 H5 接口在海外机房受限时，自动切换到贴吧客户端 API
+        params = {
+            "_client_type": "2",
+            "_client_version": "12.52.1.0",
+            "kw": forum_name,
+            "pn": "1",
+            "rn": "50",
+            "sort_type": "0",
+        }
+        sign_str = "".join(f"{k}={params[k]}" for k in sorted(params)) + "tiebaclient!!!"
+        params["sign"] = hashlib.md5(sign_str.encode("utf-8")).hexdigest().upper()
+        api_req = urllib.request.Request(
+            f"https://c.{host}/c/f/frs/page",
+            data=urllib.parse.urlencode(params).encode("utf-8"),
+            headers={
+                "User-Agent": "bdtb for Android 12.52.1.0",
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Connection": "close",
+            },
+        )
+        try:
+            with urllib.request.urlopen(api_req, timeout=25) as resp:
+                payload = json.loads(resp.read().decode("utf-8", errors="replace"))
+            if str(payload.get("error_code")) == "0":
+                data = payload.get("thread_list") or []
+        except Exception:
+            pass
+
+    if data is None:
         raise last_err or RuntimeError("Failed to fetch Tieba data")
 
     now = int(time.time())
     non_top = [
         t for t in data
-        if not t.get("is_top") and not t.get("is_notice") and t.get("tid")
+        if str(t.get("is_top") or "0") != "1"
+        and str(t.get("is_notice") or "0") != "1"
+        and str(t.get("is_tiebaplus_ad") or "0") != "1"
+        and (t.get("tid") or t.get("id"))
     ]
+
+    def get_agree_num(t: dict) -> int:
+        agree_obj = t.get("agree")
+        if isinstance(agree_obj, dict) and agree_obj.get("agree_num") is not None:
+            return int(agree_obj.get("agree_num") or 0)
+        return int(t.get("agree_num") or 0)
 
     def sort_key(t: dict) -> tuple[int, int]:
         reply_num = int(t.get("reply_num") or 0)
-        agree_obj = t.get("agree") if isinstance(t.get("agree"), dict) else {}
-        agree_num = int(agree_obj.get("agree_num") or 0)
-        return (reply_num, agree_num)
+        return (reply_num, get_agree_num(t))
 
     # 优先取近 3 天内发布的非置顶热帖，不足 5 条依次放宽到 7 天、全部非置顶帖
     candidates = []
@@ -195,11 +237,10 @@ def fetch_tieba_top5(forum_name: str, retries: int = 4) -> list[dict]:
 
     items = []
     for t in candidates:
-        tid = str(t.get("tid"))
+        tid = str(t.get("tid") or t.get("id"))
         title = (t.get("title") or "").strip()
         reply_num = int(t.get("reply_num") or 0)
-        agree_obj = t.get("agree") if isinstance(t.get("agree"), dict) else {}
-        agree_num = int(agree_obj.get("agree_num") or 0)
+        agree_num = get_agree_num(t)
 
         display_items = [{"text": f"{reply_num}回复"}]
         if agree_num > 0:
@@ -224,9 +265,170 @@ def fetch_tieba_top5(forum_name: str, retries: int = 4) -> list[dict]:
     return items
 
 
+def fetch_nga_forum_threads(
+    forum_name: str, fid: int, uid: str, cid: str, retries: int = 3
+) -> list[dict]:
+    host = "bbs." + "nga.cn"
+    url = f"https://{host}/thread.php?fid={fid}&page=1&__output=11"
+    cookie = f"ngaPassportUid={uid}; ngaPassportCid={cid}"
+    last_err = None
+    payload = None
+
+    for attempt in range(retries):
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": (
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                    "AppleWebKit/537.36 (KHTML, like Gecko) "
+                    "Chrome/131.0.0.0 Safari/537.36"
+                ),
+                "Accept": "application/json, text/plain, */*",
+                "Accept-Language": "zh-CN,zh;q=0.9",
+                "Referer": f"https://{host}/thread.php?fid={fid}",
+                "Cookie": cookie,
+                "Connection": "close",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                raw_bytes = resp.read()
+            try:
+                text = raw_bytes.decode("utf-8")
+            except UnicodeDecodeError:
+                text = raw_bytes.decode("gbk", errors="replace")
+            # Strip illegal ASCII control chars that occasionally appear in NGA JSON
+            text = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", text)
+            payload = json.loads(text, strict=False)
+            break
+        except Exception as exc:
+            last_err = exc
+            if attempt < retries - 1:
+                time.sleep(2 * (attempt + 1))
+
+    if payload is None:
+        raise last_err or RuntimeError(f"Failed to fetch NGA fid={fid}")
+
+    if isinstance(payload, dict) and payload.get("error"):
+        err_val = payload.get("error")
+        if isinstance(err_val, dict):
+            err_msg = " ".join(str(v) for v in err_val.values())
+        elif isinstance(err_val, list):
+            err_msg = " ".join(str(v) for v in err_val)
+        else:
+            err_msg = str(err_val)
+        raise RuntimeError(f"NGA({forum_name}) 返回错误: {err_msg[:120]}")
+
+    data = payload.get("data") or {}
+    forum_meta = data.get("__F") or {}
+    topped_ids = set(re.findall(r"\d+", str(forum_meta.get("topped_topic") or "")))
+
+    raw_threads = data.get("__T")
+    if isinstance(raw_threads, dict):
+        threads = list(raw_threads.values())
+    elif isinstance(raw_threads, list):
+        threads = raw_threads
+    else:
+        threads = []
+
+    now = int(time.time())
+    cleaned = []
+    for t in threads:
+        if not isinstance(t, dict):
+            continue
+        tid = int(t.get("tid") or 0)
+        if tid <= 0 or str(tid) in topped_ids:
+            continue
+        if t.get("topped") or t.get("is_top") or int(t.get("quote_from") or 0) > 0:
+            continue
+        subject = html.unescape(re.sub(r"\s+", " ", str(t.get("subject") or "")).strip())
+        if not subject:
+            continue
+        if any(bad in subject for bad in ("总版规", "版规", "版务公告")):
+            continue
+        replies = int(t.get("replies") or 0)
+        postdate = int(t.get("postdate") or 0)
+        lastpost = int(t.get("lastpost") or 0)
+        cleaned.append({
+            "tid": tid,
+            "forum_name": forum_name,
+            "title": subject,
+            "href": f"https://{host}/read.php?tid={tid}",
+            "replies": replies,
+            "postdate": postdate,
+            "lastpost": lastpost,
+        })
+
+    # 优先筛选近 3 天发帖，不足时依次放宽至 7 天、30 天、全部非置顶帖
+    for max_days in (3, 7, 30, None):
+        if max_days is None:
+            pool = cleaned
+        else:
+            cutoff = now - max_days * 86400
+            pool = [x for x in cleaned if x["postdate"] >= cutoff]
+        if len(pool) >= 8 or max_days is None:
+            pool.sort(key=lambda x: (x["replies"], x["lastpost"]), reverse=True)
+            return pool
+
+    cleaned.sort(key=lambda x: (x["replies"], x["lastpost"]), reverse=True)
+    return cleaned
+
+
+def fetch_nga_top10() -> list[dict]:
+    uid = os.environ.get("NGA_UID", "").strip()
+    cid = os.environ.get("NGA_CID", "").strip()
+    if not uid or not cid:
+        raise RuntimeError("未配置 NGA_UID / NGA_CID 环境变量")
+
+    selected: list[dict] = []
+    seen_tids: set[int] = set()
+    overflow_pool: list[dict] = []
+
+    for idx, (forum_name, fid, min_count) in enumerate(NGA_QUOTAS):
+        if idx > 0:
+            time.sleep(1.2)
+        threads = fetch_nga_forum_threads(forum_name, fid, uid, cid)
+        picked = 0
+        for t in threads:
+            if t["tid"] in seen_tids:
+                continue
+            if picked < min_count:
+                selected.append(t)
+                seen_tids.add(t["tid"])
+                picked += 1
+            else:
+                overflow_pool.append(t)
+
+    overflow_pool = [t for t in overflow_pool if t["tid"] not in seen_tids]
+    overflow_pool.sort(key=lambda x: (x["replies"], x["lastpost"]), reverse=True)
+    for t in overflow_pool:
+        if len(selected) >= 10:
+            break
+        if t["tid"] not in seen_tids:
+            selected.append(t)
+            seen_tids.add(t["tid"])
+
+    items = []
+    for t in selected[:10]:
+        items.append({
+            "title": t["title"],
+            "href": t["href"],
+            "desc": "",
+            "extraInfo": {
+                "display_text_items": [
+                    {"text": t["forum_name"]},
+                    {"text": f"{t['replies']}回复"},
+                ],
+            },
+        })
+    return items
+
+
 def fetch_top5(url: str) -> list[dict]:
     if url.startswith("tieba:"):
         return fetch_tieba_top5(url.split(":", 1)[1])
+    if url.startswith("nga:"):
+        return fetch_nga_top10()
     raw_html = fetch_html(url)
     items = parse_rsc_items(raw_html)
     if not items:
