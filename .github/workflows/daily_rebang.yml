@@ -6,6 +6,10 @@ on:
     - cron: '40 12 * * *'
   workflow_dispatch:
 
+concurrency:
+  group: daily-rebang-fetch
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -29,5 +33,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add docs/index.html docs/daily.txt docs/.nojekyll
-          git diff --cached --quiet || git commit -m "Update daily rebang $(date -u +'%Y-%m-%d %H:%M UTC')"
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "Update daily rebang $(date -u +'%Y-%m-%d %H:%M UTC')"
+            git pull --rebase origin main
+            git push
+          fi
