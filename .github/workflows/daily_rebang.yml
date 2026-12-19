@@ -4,6 +4,12 @@ on:
   schedule:
     # UTC 12:40 = 北京时间 20:40，留出约 20 分钟缓冲给 GitHub Actions 队列及 Pages 部署
     - cron: '40 12 * * *'
+  push:
+    branches:
+      - main
+    paths:
+      - 'fetch_rebang.py'
+      - '.github/workflows/daily_rebang.yml'
   workflow_dispatch:
 
 concurrency:
@@ -25,7 +31,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Fetch top 5 boards
+      - name: Fetch daily boards
+        env:
+          NGA_UID: ${{ secrets.NGA_UID }}
+          NGA_CID: ${{ secrets.NGA_CID }}
         run: python fetch_rebang.py
 
       - name: Commit and push updated pages
