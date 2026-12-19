@@ -1,0 +1,109 @@
+{
+  "updated_at": "2026-12-19 19:43:15 CST",
+  "boards": [
+    {
+      "board": "1. 全网热榜 Top 5",
+      "source": "https://rebang.today/?tab=top",
+      "items": [
+        {
+          "title": "京公网安备 11010502050916 号",
+          "url": "http://www.beian.gov.cn/portal/registerSystemInfo?recordcode=11010502050916"
+        },
+        {
+          "title": "三部门联合调查组发布「尊界 V800 事件」调查结果，因结构强度设计问题断裂，哪些信息值得关注？",
+          "url": "https://www.zhihu.com/question/2117545128818765993"
+        },
+        {
+          "title": "如何看安卓版微信被攻破，只需发送好友申请，无需同意即可执行恶意代码，腾讯是如何实现全量修复的？",
+          "url": "https://www.zhihu.com/question/2117254855265993985"
+        },
+        {
+          "title": "南京地铁机场线列车进站时发生弓网打火，乘客破窗逃生，故障可能由什么引起？遇到类似情况该不该破窗？",
+          "url": "https://www.zhihu.com/question/2117255931318891964"
+        },
+        {
+          "title": "西南交大女生与店员起争执称「我情绪不稳定」，用热咖啡泼店员致其被烫，「情绪不稳定」能成为泼人理由吗？",
+          "url": "https://www.zhihu.com/question/2117286898104325528"
+        }
+      ]
+    },
+    {
+      "board": "2. 虎扑步行街 Top 5",
+      "source": "https://rebang.today/?tab=hupu",
+      "items": [
+        {
+          "title": "京公网安备 11010502050916 号",
+          "url": "http://www.beian.gov.cn/portal/registerSystemInfo?recordcode=11010502050916"
+        },
+        {
+          "title": "近些年NBA为啥伤病越来越多，尤其是重伤",
+          "url": "https://bbs.hupu.com/644770404.html"
+        },
+        {
+          "title": "这个姓荣的天生的坏种啊！",
+          "url": "https://bbs.hupu.com/644755452.html"
+        },
+        {
+          "title": "话说同为奥运冠军的江旻憓也算是女神级别，为什么霍家最终没能看上",
+          "url": "https://bbs.hupu.com/644757987.html"
+        },
+        {
+          "title": "特朗普：美国不生产芯片！芯片是台湾生产！台湾是中国一部分！所以芯片都在中国生产！",
+          "url": "https://bbs.hupu.com/644769274.html"
+        }
+      ]
+    },
+    {
+      "board": "3. 知乎热榜 Top 5",
+      "source": "https://rebang.today/?tab=zhihu",
+      "items": [
+        {
+          "title": "京公网安备 11010502050916 号",
+          "url": "http://www.beian.gov.cn/portal/registerSystemInfo?recordcode=11010502050916"
+        },
+        {
+          "title": "路易吉因枪杀美医保巨头 CEO 被判 35 年监禁，如何解读这一判决？",
+          "url": "https://www.zhihu.com/question/2117518434930128048"
+        },
+        {
+          "title": "复联 5 口碑塌了，上映首日遭百万退票，预测总票房将砍半，你认为这是什么造成的？",
+          "url": "https://www.zhihu.com/question/2117224982627591986"
+        },
+        {
+          "title": "博主称向甘肃灾区捐款 100 万元，实际仅捐 0.1 元，已被行政拘留，他还将承担哪些法律责任？",
+          "url": "https://www.zhihu.com/question/2117004512871446450"
+        },
+        {
+          "title": "南京地铁机场线列车进站时发生弓网打火，乘客破窗逃生，故障可能由什么引起？遇到类似情况该不该破窗？",
+          "url": "https://www.zhihu.com/question/2117255931318891964"
+        }
+      ]
+    },
+    {
+      "board": "4. B站热榜 Top 5",
+      "source": "https://rebang.today/home?tab=bilibili",
+      "items": [
+        {
+          "title": "京公网安备 11010502050916 号",
+          "url": "http://www.beian.gov.cn/portal/registerSystemInfo?recordcode=11010502050916"
+        },
+        {
+          "title": "《叙世沙》首曝概念PV｜沙中世界",
+          "url": "https://www.bilibili.com/video/BV1YmUKzLEyc/"
+        },
+        {
+          "title": "破个案子，真用得着这么大一座城吗？",
+          "url": "https://www.bilibili.com/video/BV15bUazWE78/"
+        },
+        {
+          "title": "【独家】《凡人修仙传之慕兰之战》第29集【总第205集】",
+          "url": "https://www.bilibili.com/video/BV1GFUizfE5s/"
+        },
+        {
+          "title": "大家好，我是m0NESY，今天我终于入驻B站啦！",
+          "url": "https://www.bilibili.com/video/BV1wVUazeEgV/"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+name: Daily Rebang Fetcher
+
+on:
+  schedule:
+    # UTC 12:40 = 北京时间 20:40，留出约 20 分钟缓冲给 GitHub Actions 队列及 Pages 部署
+    - cron: '40 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Fetch top 5 boards
+        run: python fetch_rebang.py
+
+      - name: Commit and push updated pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/index.html docs/daily.txt
+          git diff --cached --quiet || git commit -m "Update daily rebang $(date -u +'%Y-%m-%d %H:%M UTC')"
+          git push
