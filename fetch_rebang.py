@@ -883,7 +883,7 @@ def main() -> None:
         f.write("")
 
     with open("docs/robots.txt", "w", encoding="utf-8") as f:
-        f.write("User-agent: *\nDisallow: /\n")
+        f.write("User-agent: *\nAllow: /\n")
 
     with open("docs/daily.txt", "w", encoding="utf-8") as f:
         f.write(plain_text)
